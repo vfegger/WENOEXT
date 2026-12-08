@@ -36,8 +36,6 @@
 # ===========================================================================
 
 cmake_minimum_required (VERSION 3.10)
-# make cache variables for install destinations
-include(GNUInstallDirs)
 
 
 # Enforce C++ 14 standard
@@ -47,17 +45,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED True)
 # Set minimum gnu compiler version
 set(GNU_MIN_VERSION 7.5.0)
 
-if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
-    if (NOT CMAKE_CXX_COMPILER_VERSION GREATER_EQUAL ${GNU_MIN_VERSION})
-        message(WARNING "GNU compiler version ${CMAKE_CXX_COMPILER_VERSION} is below ${GNU_MIN_VERSION}")
-    endif()
-endif()
-
-
-
 # Check that OpenFOam environment variables are available
 if (NOT DEFINED ENV{FOAM_USER_LIBBIN} OR NOT DEFINED ENV{FOAM_SRC})
-    message(FATAL_ERROR "OpenFOAM environemt variables not available")
+    message(FATAL_ERROR "OpenFOAM environment variables not available. Source your OpenFOAM etc/bashrc first.")
 endif()
 
 #===============================================================================
@@ -103,6 +93,7 @@ execute_process(
     WORKING_DIRECTORY ${CMAKE_SOURCE_DIR}
     OUTPUT_VARIABLE GIT_TAG
     OUTPUT_STRIP_TRAILING_WHITESPACE
+    ERROR_QUIET
 )
 
 # Process tag string to set the CMake project version
@@ -129,6 +120,14 @@ include_directories(${CMAKE_BINARY_DIR}/generated)
 
 # Project name 
 project (WENOEXT VERSION ${WENOEXT_VERSION})
+
+# Compiler and architecture information is available after project().
+include(GNUInstallDirs)
+if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    if (NOT CMAKE_CXX_COMPILER_VERSION GREATER_EQUAL ${GNU_MIN_VERSION})
+        message(WARNING "GNU compiler version ${CMAKE_CXX_COMPILER_VERSION} is below ${GNU_MIN_VERSION}")
+    endif()
+endif()
 
 # Set default install path
 if (CMAKE_INSTALL_PREFIX_INITIALIZED_TO_DEFAULT)
@@ -213,7 +212,13 @@ endif()
 set(CMAKE_SHARED_LINKER_FLAGS "-fPIC -Xlinker --add-needed -Xlinker --no-as-needed")
 
 
-add_definitions(-Dlinux64 -DWM_ARCH_OPTION=$ENV{WM_ARCH_OPTION} -DWM_DP -DWM_LABEL_SIZE=$ENV{WM_LABEL_SIZE} -DNoRepository)
+# Recent OpenFOAM.com environments (including v2406) do not export
+# WM_ARCH_OPTION. Use the compiler's pointer size when it is absent.
+set(FOAM_ARCH_OPTION "$ENV{WM_ARCH_OPTION}")
+if (FOAM_ARCH_OPTION STREQUAL "")
+    math(EXPR FOAM_ARCH_OPTION "${CMAKE_SIZEOF_VOID_P} * 8")
+endif()
+add_definitions(-Dlinux64 -DWM_ARCH_OPTION=${FOAM_ARCH_OPTION} -DWM_DP -DWM_LABEL_SIZE=$ENV{WM_LABEL_SIZE} -DNoRepository)
 
 
 
@@ -241,11 +246,16 @@ endif()
 # specified case insensitive it has to be first converted
 string(TOUPPER "${CMAKE_BUILD_TYPE}" build_type_upper)
 if (build_type_upper STREQUAL "RELEASE")
-    message("Tests are NOT build for the release type")
+    set(WENOEXT_TESTS_DEFAULT OFF)
 else()
+    set(WENOEXT_TESTS_DEFAULT ON)
+endif()
+option(BUILD_TESTING "Build WENOEXT tests (requires Catch2 v3)" ${WENOEXT_TESTS_DEFAULT})
+if (BUILD_TESTING)
     message("Building tests")
-    message("This can be deactivated by using CMAKE_BUILD_TYPE=Release")
     add_subdirectory(tests)
+else()
+    message("Tests disabled (enable with -DBUILD_TESTING=ON)")
 endif()
 message("-------------------------------------------------------------------\n")
 

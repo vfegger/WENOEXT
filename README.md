@@ -30,6 +30,7 @@ Major development stages of the library are marked by tags and recently also hav
 
  * OpenFOAM (ORG) v5.x - 8
  * OpenFOAM (ESI) v1912-v2012
+ * OpenFOAM (OpenCFD) v2406 (`linux64GccDPInt32Opt` verified locally)
 
 ## Authors
 
@@ -48,6 +49,30 @@ When using this work please cite:
 
 2. Execute `Allwmake` to build the library
    The compilation of the library uses cmake instead of wmake files!
+
+### OpenFOAM v2406
+
+Source the v2406 environment before building. For the installation on this
+machine:
+
+```bash
+source /usr/lib/openfoam/openfoam2406/etc/bashrc
+./Allwmake -f -j 6 -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF
+```
+
+The `-f` option permits building this modified checkout on `master`.
+The library is installed in `$FOAM_USER_LIBBIN` and the utilities
+`writeStencilCells` and `writeWENOStats` in `$FOAM_USER_APPBIN`.
+
+To build the tests too, use `-DBUILD_TESTING=ON`. Tests require Catch2 v3,
+either from the `tests/Catch2` submodule or an installed development package.
+Initialize the submodule with `git submodule update --init tests/Catch2` if
+needed. Release builds disable tests by default on a fresh CMake configuration;
+other build types enable them. An explicit `BUILD_TESTING` setting persists
+in the build directory.
+
+Changes and validation results for this version are recorded in
+[OPENFOAM2406_CHANGES.md](OPENFOAM2406_CHANGES.md).
 
 ### Options
 
@@ -72,6 +97,7 @@ Several options can be set over CMake commands with,
 |USE_LAPACK        |ON/OFF| Use LAPACK library for matrix operations such as eigen values</br>If switched on, check with the [WENO-PerformanceTests](https://github.com/WENO-OF/WENO-PerformanceTests) if the performance improves or decreases.|
 |USE_FMA|ON/OFF|Use std::fma for WENO math functions. Default ON|
 |CMAKE_BUILD_TYPE|Release/Debug/None|When the debug option is selected the OpenFOAM FULLDEBUG flag is activated|
+|BUILD_TESTING|ON/OFF|Build tests using Catch2 v3. Defaults to OFF for Release and ON otherwise on a fresh configuration.|
 
 Commands not listed in the table are forwarded to cmake, allowing to use all standard CMake commands.
 
